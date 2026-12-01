@@ -20,6 +20,7 @@ import {
   canManageOperations,
   isAdminRole,
 } from "../services/storageService";
+import ConfirmModal from "./ui/ConfirmModal";
 import {
   Users,
   UserPlus,
@@ -274,17 +275,10 @@ const EmployeeProfiles: React.FC<EmployeeProfilesProps> = ({
     setNewCheckItem("");
   };
 
-  const handleConfirmAssetReturn = async (emp: EmployeeITProfile) => {
-    if (!canEdit) return;
-    const assigned = getEmployeeAssets(emp.name);
-    if (
-      assigned.length > 0 &&
-      !confirm(
-        `${emp.name} still has ${assigned.length} active asset(s) assigned in the registry. Confirm return anyway?`
-      )
-    ) {
-      return;
-    }
+  const [pendingDeleteEmp, setPendingDeleteEmp] = useState<EmployeeITProfile | null>(null);
+  const [pendingReturnEmp, setPendingReturnEmp] = useState<EmployeeITProfile | null>(null);
+
+  const executeConfirmAssetReturn = async (emp: EmployeeITProfile) => {
     await saveEmployeeProfile({
       ...emp,
       assetReturnConfirmed: true,
@@ -295,6 +289,16 @@ const EmployeeProfiles: React.FC<EmployeeProfilesProps> = ({
     flash(`Asset return confirmed for ${emp.name}.`);
   };
 
+  const handleConfirmAssetReturn = async (emp: EmployeeITProfile) => {
+    if (!canEdit) return;
+    const assigned = getEmployeeAssets(emp.name);
+    if (assigned.length > 0) {
+      setPendingReturnEmp(emp);
+      return;
+    }
+    await executeConfirmAssetReturn(emp);
+  };
+
   const handleStatusChange = async (
     emp: EmployeeITProfile,
     newStatus: EmployeeITStatus
@@ -303,13 +307,9 @@ const EmployeeProfiles: React.FC<EmployeeProfilesProps> = ({
     await saveEmployeeProfile({ ...emp, status: newStatus });
   };
 
-  const handleDelete = async (emp: EmployeeITProfile) => {
+  const handleDelete = (emp: EmployeeITProfile) => {
     if (!isAdmin) return;
-    if (!confirm(`Delete IT profile for ${emp.name}? Assigned assets will not be deleted.`)) {
-      return;
-    }
-    await deleteEmployeeProfile(emp.id);
-    if (selectedId === emp.id) setSelectedId(null);
+    setPendingDeleteEmp(emp);
   };
 
   const checklistProgress = (items: ITChecklistItem[] = []) => {
@@ -1030,6 +1030,53 @@ const EmployeeProfiles: React.FC<EmployeeProfilesProps> = ({
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={!!pendingDeleteEmp}
+        title="Delete Employee IT Profile"
+        tone="danger"
+        confirmLabel="Delete Profile"
+        message={
+          pendingDeleteEmp ? (
+            <>
+              Delete the IT profile for{" "}
+              <strong className="text-[#172B4D] dark:text-white">{pendingDeleteEmp.name}</strong>?
+              Assigned assets in the registry will not be deleted.
+            </>
+          ) : null
+        }
+        onCancel={() => setPendingDeleteEmp(null)}
+        onConfirm={async () => {
+          if (!pendingDeleteEmp) return;
+          const emp = pendingDeleteEmp;
+          setPendingDeleteEmp(null);
+          await deleteEmployeeProfile(emp.id);
+          if (selectedId === emp.id) setSelectedId(null);
+        }}
+      />
+
+      <ConfirmModal
+        isOpen={!!pendingReturnEmp}
+        title="Confirm Asset Return"
+        tone="warning"
+        confirmLabel="Confirm Return Anyway"
+        message={
+          pendingReturnEmp ? (
+            <>
+              <strong className="text-[#172B4D] dark:text-white">{pendingReturnEmp.name}</strong> still
+              has {getEmployeeAssets(pendingReturnEmp.name).length} active asset(s) assigned in the
+              registry. Confirm asset return anyway?
+            </>
+          ) : null
+        }
+        onCancel={() => setPendingReturnEmp(null)}
+        onConfirm={async () => {
+          if (!pendingReturnEmp) return;
+          const emp = pendingReturnEmp;
+          setPendingReturnEmp(null);
+          await executeConfirmAssetReturn(emp);
+        }}
+      />
     </div>
   );
 };

@@ -5,12 +5,10 @@ import {
   AssetStats,
   IncidentReport,
   AssetRequest,
-  Task,
 } from "../types";
 import {
   listenToIncidents,
   listenToRequests,
-  listenToTasks,
   getWarrantyStatus,
 } from "../services/storageService";
 import { useAppData } from "../context/AppDataContext";
@@ -24,7 +22,6 @@ const Dashboard: React.FC<DashboardProps> = ({ stats, allAssets }) => {
   const { projects } = useAppData();
   const [tickets, setTickets] = useState<IncidentReport[]>([]);
   const [requests, setRequests] = useState<AssetRequest[]>([]);
-  const [tasks, setTasks] = useState<Task[]>([]);
   const [queueTab, setQueueTab] = useState<"tasks" | "tickets" | "pos" | "projects">(
     "tasks"
   );
@@ -32,11 +29,9 @@ const Dashboard: React.FC<DashboardProps> = ({ stats, allAssets }) => {
   useEffect(() => {
     const unsub1 = listenToIncidents(setTickets);
     const unsub2 = listenToRequests(setRequests);
-    const unsub3 = listenToTasks(setTasks);
     return () => {
       unsub1();
       unsub2();
-      unsub3();
     };
   }, []);
 

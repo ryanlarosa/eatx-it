@@ -3,7 +3,6 @@ import { Link, useSearchParams } from "react-router-dom";
 import {
   Asset,
   IncidentReport,
-  Task,
   Venue,
   VenueISP,
   VenueStatus,
@@ -19,7 +18,6 @@ import {
   saveVenueVisit,
   deleteVenueVisit,
   listenToIncidents,
-  listenToTasks,
   getAppConfig,
   getCurrentUserProfile,
   canManageOperations,
@@ -27,6 +25,7 @@ import {
   markAssetVerified,
   unverifyAsset,
 } from "../services/storageService";
+import ConfirmModal from "./ui/ConfirmModal";
 import { useAppData } from "../context/AppDataContext";
 import {
   Building2,
@@ -104,8 +103,9 @@ const Venues: React.FC = () => {
   const [venues, setVenues] = useState<Venue[]>([]);
   const [visits, setVisits] = useState<VenueVisit[]>([]);
   const [incidents, setIncidents] = useState<IncidentReport[]>([]);
-  const [tasks, setTasks] = useState<Task[]>([]);
   const [locations, setLocations] = useState<string[]>([]);
+  const [pendingDeleteVenue, setPendingDeleteVenue] = useState<Venue | null>(null);
+  const [pendingDeleteVisit, setPendingDeleteVisit] = useState<VenueVisit | null>(null);
 
   const [searchParams, setSearchParams] = useSearchParams();
   const [pageTab, setPageTab] = useState<"directory" | "visits">("directory");
@@ -186,7 +186,6 @@ const Venues: React.FC = () => {
     const unsubV = listenToVenues(setVenues);
     const unsubVis = listenToVenueVisits(setVisits);
     const unsubInc = listenToIncidents(setIncidents);
-    const unsubTsk = listenToTasks(setTasks);
     getAppConfig()
       .then((c) => setLocations(c.locations || []))
       .catch(() => {});
@@ -194,7 +193,6 @@ const Venues: React.FC = () => {
       unsubV();
       unsubVis();
       unsubInc();
-      unsubTsk();
     };
   }, []);
 
@@ -210,12 +208,16 @@ const Venues: React.FC = () => {
 
   const getVenueIncidents = (venueName: string) =>
     incidents.filter(
-      (i) => i.location?.trim().toLowerCase() === venueName.trim().toLowerCase()
+      (i) =>
+        (i.itemType || "Ticket") !== "Task" &&
+        i.location?.trim().toLowerCase() === venueName.trim().toLowerCase()
     );
 
   const getVenueTasks = (venueName: string) =>
-    tasks.filter(
-      (t) => t.venue?.trim().toLowerCase() === venueName.trim().toLowerCase()
+    incidents.filter(
+      (i) =>
+        i.itemType === "Task" &&
+        i.location?.trim().toLowerCase() === venueName.trim().toLowerCase()
     );
 
   const getVenueVisits = (venueId: string) =>
@@ -314,12 +316,24 @@ const Venues: React.FC = () => {
     setSelectedId(id);
   };
 
-  const handleDeleteVenue = async (v: Venue) => {
+  const handleDeleteVenue = (v: Venue) => {
     if (!isAdmin) return;
-    if (confirm(`Delete venue "${v.name}" from the directory?`)) {
-      await deleteVenue(v.id);
-      if (selectedId === v.id) setSelectedId(null);
-    }
+    setPendingDeleteVenue(v);
+  };
+
+  const confirmDeleteVenue = async () => {
+    if (!pendingDeleteVenue) return;
+    const v = pendingDeleteVenue;
+    setPendingDeleteVenue(null);
+    await deleteVenue(v.id);
+    if (selectedId === v.id) setSelectedId(null);
+  };
+
+  const confirmDeleteVisit = async () => {
+    if (!pendingDeleteVisit) return;
+    const vis = pendingDeleteVisit;
+    setPendingDeleteVisit(null);
+    await deleteVenueVisit(vis.id);
   };
 
   const handleAddISP = async (e: React.FormEvent) => {
@@ -660,9 +674,11 @@ const Venues: React.FC = () => {
                       {isAdmin && (
                         <td className="px-4 py-2.5 text-right">
                           <button
-                            onClick={() => deleteVenueVisit(vis.id)}
+                            type="button"
+                            onClick={() => setPendingDeleteVisit(vis)}
                             className="text-[#8A99B0] hover:text-[#DE350B] p-1"
                             title="Delete visit"
+                            aria-label="Delete site visit"
                           >
                             <Trash2 size={14} />
                           </button>
@@ -1723,7 +1739,9 @@ const Venues: React.FC = () => {
                           </div>
                           {isAdmin && (
                             <button
-                              onClick={() => deleteVenueVisit(vis.id)}
+                              type="button"
+                              onClick={() => setPendingDeleteVisit(vis)}
+                              aria-label="Delete site visit"
                               className="text-slate-400 hover:text-red-500 p-1"
                             >
                               <Trash2 size={14} />
@@ -1739,6 +1757,42 @@ const Venues: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={!!pendingDeleteVenue}
+        title="Delete Venue"
+        tone="danger"
+        confirmLabel="Delete Venue"
+        message={
+          pendingDeleteVenue ? (
+            <>
+              Are you sure you want to delete{" "}
+              <strong className="text-[#172B4D] dark:text-white">{pendingDeleteVenue.name}</strong>{" "}
+              from the venue directory? Assets assigned to this location will remain in the Asset Registry.
+            </>
+          ) : null
+        }
+        onCancel={() => setPendingDeleteVenue(null)}
+        onConfirm={confirmDeleteVenue}
+      />
+
+      <ConfirmModal
+        isOpen={!!pendingDeleteVisit}
+        title="Delete Site Visit Record"
+        tone="danger"
+        confirmLabel="Delete Visit"
+        message={
+          pendingDeleteVisit ? (
+            <>
+              Delete the site visit logged on{" "}
+              <strong className="text-[#172B4D] dark:text-white">{pendingDeleteVisit.visitDate}</strong>{" "}
+              ({pendingDeleteVisit.purpose}) by {pendingDeleteVisit.technician}? This cannot be undone.
+            </>
+          ) : null
+        }
+        onCancel={() => setPendingDeleteVisit(null)}
+        onConfirm={confirmDeleteVisit}
+      />
     </div>
   );
 };

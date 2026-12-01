@@ -29,15 +29,10 @@ export const StatusPill: React.FC<{
   label: string;
   tone?: DotTone;
   pulse?: boolean;
-}> = ({ label, tone = "slate", pulse = false }) => (
+}> = ({ label, tone = "slate" }) => (
   <span
-    className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium rounded-md border ${PILL_TONE[tone]}`}
+    className={`inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-medium rounded border ${PILL_TONE[tone]}`}
   >
-    <span
-      className={`w-1.5 h-1.5 rounded-full ${DOT_COLOR[tone]} ${
-        pulse ? "animate-pulse" : ""
-      }`}
-    />
     {label}
   </span>
 );
@@ -49,30 +44,29 @@ export const MetricTile: React.FC<{
   tone?: DotTone;
   to?: string;
   alert?: boolean;
-}> = ({ label, value, subtext, tone = "slate", to, alert = false }) => {
+}> = ({ label, value, subtext, to, alert = false }) => {
   const inner = (
     <div
-      className={`p-4 rounded-lg border transition-colors ${
+      className={`p-4 rounded border transition-colors ${
         alert
-          ? "bg-white dark:bg-[#12151C] border-red-500/50 dark:border-red-500/40"
-          : "bg-white dark:bg-[#12151C] border-[#E4E6EB] dark:border-[#222733] hover:border-[#C7CCD6] dark:hover:border-[#343C4F]"
+          ? "bg-white dark:bg-[#161C26] border-red-500/50 dark:border-red-500/40"
+          : "bg-white dark:bg-[#161C26] border-[#DFE3E8] dark:border-[#242E40] hover:border-[#C1C7D0] dark:hover:border-[#343C4F]"
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5A6270] dark:text-[#8B94A5]">
+        <span className="text-[12px] font-medium text-[#5E6C84] dark:text-[#94A3B8]">
           {label}
         </span>
-        <span className={`w-2 h-2 rounded-full ${DOT_COLOR[tone]}`} />
       </div>
-      <div className="text-2xl font-semibold tracking-tight text-[#111318] dark:text-[#F1F3F7] tabular-nums mt-2">
+      <div className="text-2xl font-semibold tracking-tight text-[#172B4D] dark:text-[#E6EDF5] tabular-nums mt-1.5">
         {value}
       </div>
       {subtext && (
         <div
           className={`text-xs mt-1 truncate ${
             alert
-              ? "text-red-600 dark:text-red-400 font-medium"
-              : "text-[#5A6270] dark:text-[#8B94A5]"
+              ? "text-[#DE350B] dark:text-red-400 font-medium"
+              : "text-[#6B778C] dark:text-[#94A3B8]"
           }`}
         >
           {subtext}
@@ -92,15 +86,15 @@ export const OpsPanel: React.FC<{
   className?: string;
 }> = ({ title, subtitle, action, children, className = "" }) => (
   <section
-    className={`bg-white dark:bg-[#12151C] border border-[#E4E6EB] dark:border-[#222733] rounded-lg overflow-hidden ${className}`}
+    className={`bg-white dark:bg-[#161C26] border border-[#DFE3E8] dark:border-[#242E40] rounded overflow-hidden ${className}`}
   >
-    <div className="px-4 py-3 border-b border-[#E4E6EB] dark:border-[#222733] flex items-center justify-between gap-3 bg-[#F8F9FB] dark:bg-[#151922]">
+    <div className="px-4 py-3 border-b border-[#EBECF0] dark:border-[#242E40] flex items-center justify-between gap-3 bg-[#F9FAFB] dark:bg-[#1B2230]">
       <div className="min-w-0">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-[#111318] dark:text-[#F1F3F7] truncate">
+        <h3 className="text-[13px] font-semibold text-[#172B4D] dark:text-[#E6EDF5] truncate">
           {title}
         </h3>
         {subtitle && (
-          <p className="text-[11px] text-[#5A6270] dark:text-[#8B94A5] mt-0.5">
+          <p className="text-[11px] text-[#5E6C84] dark:text-[#94A3B8] mt-0.5">
             {subtitle}
           </p>
         )}

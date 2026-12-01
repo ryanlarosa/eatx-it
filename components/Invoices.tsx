@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Invoice, Asset } from '../types';
 import { listenToInvoices, listenToAssets, saveInvoice, deleteInvoice, getCurrentUserProfile } from '../services/storageService';
 import { Receipt, Plus, Search, Trash2, Download, FileText, CheckSquare, Loader2, X, Paperclip } from 'lucide-react';
+import ConfirmModal from './ui/ConfirmModal';
 
 const Invoices: React.FC = () => {
     const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -10,6 +11,7 @@ const Invoices: React.FC = () => {
     const [isCreating, setIsCreating] = useState(false);
     const [searchAsset, setSearchAsset] = useState('');
     const [saving, setSaving] = useState(false);
+    const [pendingDeleteInvoice, setPendingDeleteInvoice] = useState<Invoice | null>(null);
 
     // Form
     const [vendor, setVendor] = useState('');
@@ -91,10 +93,15 @@ const Invoices: React.FC = () => {
         setSelectedAssetIds(new Set());
     };
 
-    const handleDelete = async (id: string) => {
-        if (window.confirm("Are you sure you want to delete this invoice?")) {
-            await deleteInvoice(id);
-        }
+    const handleDelete = (inv: Invoice) => {
+        setPendingDeleteInvoice(inv);
+    };
+
+    const confirmDeleteInvoice = async () => {
+        if (!pendingDeleteInvoice) return;
+        const target = pendingDeleteInvoice;
+        setPendingDeleteInvoice(null);
+        await deleteInvoice(target.id);
     };
 
     const filteredAssets = assets.filter(a => 
@@ -253,7 +260,7 @@ const Invoices: React.FC = () => {
                                         </a>
                                     )}
                                     {canEdit && (
-                                        <button onClick={() => handleDelete(inv.id)} className="p-2 rounded-lg border border-red-100 dark:border-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20">
+                                        <button type="button" onClick={() => handleDelete(inv)} aria-label={`Delete invoice ${inv.invoiceNumber}`} className="p-2 rounded-lg border border-red-100 dark:border-red-900/30 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20">
                                             <Trash2 size={16}/>
                                         </button>
                                     )}
@@ -268,6 +275,24 @@ const Invoices: React.FC = () => {
                     )}
                 </div>
             )}
+
+            <ConfirmModal
+                isOpen={!!pendingDeleteInvoice}
+                title="Delete Invoice"
+                tone="danger"
+                confirmLabel="Delete Invoice"
+                message={
+                    pendingDeleteInvoice ? (
+                        <>
+                            Are you sure you want to permanently delete invoice{" "}
+                            <strong className="text-[#172B4D] dark:text-white">{pendingDeleteInvoice.invoiceNumber}</strong>{" "}
+                            ({pendingDeleteInvoice.vendor})? This cannot be undone.
+                        </>
+                    ) : null
+                }
+                onCancel={() => setPendingDeleteInvoice(null)}
+                onConfirm={confirmDeleteInvoice}
+            />
         </div>
     );
 };

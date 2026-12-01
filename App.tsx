@@ -139,7 +139,7 @@ const AppShell = () => {
                         isCollapsed={isSidebarCollapsed}
                         onClose={() => setIsSidebarOpen(false)}
                       />
-                      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-200 ease-out h-full ${isSidebarCollapsed ? 'md:ml-[60px]' : 'md:ml-[236px]'}`}>
+                      <div className={`flex-1 flex flex-col min-w-0 transition-[margin] duration-200 ease-out h-full ${isSidebarCollapsed ? 'md:ml-[60px]' : 'md:ml-[236px]'}`}>
                           <TopBar
                             onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
                             isSidebarCollapsed={isSidebarCollapsed}

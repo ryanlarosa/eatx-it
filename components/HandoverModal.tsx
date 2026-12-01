@@ -178,11 +178,11 @@ const HandoverModal: React.FC<HandoverModalProps> = ({ isOpen, employeeName, cur
              <div className="flex gap-4 mb-6">
                  <div className={`flex-1 p-3 rounded-2xl border transition-all ${step === 0 ? 'bg-blue-50 border-blue-300 dark:bg-blue-900/20 dark:border-blue-700 ring-4 ring-blue-100 dark:ring-blue-900/10' : signatures.employee ? 'bg-emerald-50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800' : 'bg-slate-50 border-slate-200 dark:bg-slate-800 dark:border-slate-700 opacity-60'}`}>
                       <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">1. Employee</div>
-                      {signatures.employee ? <img src={signatures.employee} className="h-10 opacity-90 mix-blend-multiply dark:mix-blend-normal invert-0 dark:invert"/> : <div className="h-10 flex items-center text-[10px] text-slate-400 italic">Awaiting...</div>}
+                      {signatures.employee ? <img src={signatures.employee} alt="Employee signature" className="h-10 opacity-90 mix-blend-multiply dark:mix-blend-normal invert-0 dark:invert"/> : <div className="h-10 flex items-center text-[10px] text-slate-400 italic">Awaiting...</div>}
                  </div>
-                 <div className={`flex-1 p-3 rounded-2xl border transition-all ${step === 1 ? 'bg-blue-50 border-blue-300 dark:bg-blue-900/20 dark:border-blue-700 ring-4 ring-blue-100 dark:ring-blue-900/10' : signatures.it ? 'bg-emerald-50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800' : 'bg-slate-50 border-slate-200 dark:bg-slate-800 dark:border-slate-700 opacity-60'}`}>
+                 <div className={`flex-1 p-3 rounded-2xl border transition-colors ${step === 1 ? 'bg-blue-50 border-blue-300 dark:bg-blue-900/20 dark:border-blue-700 ring-4 ring-blue-100 dark:ring-blue-900/10' : signatures.it ? 'bg-emerald-50 border-emerald-200 dark:bg-emerald-900/20 dark:border-emerald-800' : 'bg-slate-50 border-slate-200 dark:bg-slate-800 dark:border-slate-700 opacity-60'}`}>
                       <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2">2. IT Dept</div>
-                      {signatures.it ? <img src={signatures.it} className="h-10 opacity-90 mix-blend-multiply dark:mix-blend-normal invert-0 dark:invert"/> : <div className="h-10 flex items-center text-[10px] text-slate-400 italic">Awaiting...</div>}
+                      {signatures.it ? <img src={signatures.it} alt="IT department signature" className="h-10 opacity-90 mix-blend-multiply dark:mix-blend-normal invert-0 dark:invert"/> : <div className="h-10 flex items-center text-[10px] text-slate-400 italic">Awaiting...</div>}
                  </div>
              </div>
            )}

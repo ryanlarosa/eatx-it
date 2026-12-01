@@ -1,9 +1,8 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { IncidentReport, Task, Venue, VenueVisit } from "../types";
+import { IncidentReport, Venue, VenueVisit } from "../types";
 import {
   listenToIncidents,
-  listenToTasks,
   listenToVenues,
   listenToVenueVisits,
   getStats,
@@ -14,18 +13,15 @@ import { useAppData } from "../context/AppDataContext";
 const ExecutiveDashboard: React.FC = () => {
   const { assets, projects } = useAppData();
   const [incidents, setIncidents] = useState<IncidentReport[]>([]);
-  const [tasks, setTasks] = useState<Task[]>([]);
   const [venues, setVenues] = useState<Venue[]>([]);
   const [visits, setVisits] = useState<VenueVisit[]>([]);
 
   useEffect(() => {
     const u1 = listenToIncidents(setIncidents);
-    const u2 = listenToTasks(setTasks);
     const u3 = listenToVenues(setVenues);
     const u4 = listenToVenueVisits(setVisits);
     return () => {
       u1();
-      u2();
       u3();
       u4();
     };

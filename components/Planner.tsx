@@ -16,6 +16,7 @@ import {
   canManageOperations,
   isAdminRole,
 } from "../services/storageService";
+import ConfirmModal from "./ui/ConfirmModal";
 import {
   Plus,
   Calendar,
@@ -206,12 +207,19 @@ const Planner: React.FC = () => {
     setSelectedId(payload.id);
   };
 
-  const handleDeleteProject = async (id: string) => {
+  const [pendingDeleteProjectId, setPendingDeleteProjectId] = useState<string | null>(null);
+
+  const handleDeleteProject = (id: string) => {
     if (!canDelete) return;
-    if (confirm("Delete this project and all its milestones/items?")) {
-      await deleteProject(id);
-      if (selectedId === id) setSelectedId(null);
-    }
+    setPendingDeleteProjectId(id);
+  };
+
+  const confirmDeleteProject = async () => {
+    if (!pendingDeleteProjectId) return;
+    const id = pendingDeleteProjectId;
+    setPendingDeleteProjectId(null);
+    await deleteProject(id);
+    if (selectedId === id) setSelectedId(null);
   };
 
   const togglePersonnel = (name: string) => {
@@ -1248,6 +1256,20 @@ const Planner: React.FC = () => {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={!!pendingDeleteProjectId}
+        title="Delete Project"
+        tone="danger"
+        confirmLabel="Delete Project"
+        message={
+          <>
+            Are you sure you want to permanently delete this project and all of its milestones, blockers, and checklist items? This action cannot be undone.
+          </>
+        }
+        onCancel={() => setPendingDeleteProjectId(null)}
+        onConfirm={confirmDeleteProject}
+      />
     </div>
   );
 };

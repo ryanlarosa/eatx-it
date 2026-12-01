@@ -13,6 +13,7 @@ import {
   ClipboardCheck, RotateCcw, UserPlus, UserMinus, HardDrive, ListFilter
 } from 'lucide-react';
 import HandoverModal from './HandoverModal';
+import ConfirmModal from './ui/ConfirmModal';
 import EmployeeProfiles from './EmployeeProfiles';
 
 const StaffView: React.FC = () => {
@@ -163,12 +164,19 @@ const StaffView: React.FC = () => {
     }
   };
 
-  const handleDeletePending = async (id: string) => {
-      if (confirm("Revoke this sign link?")) {
-          await deletePendingHandover(id);
-          setSuccessMsg("Sign link revoked.");
-          setTimeout(() => setSuccessMsg(''), 3000);
-      }
+  const [pendingRevokeId, setPendingRevokeId] = useState<string | null>(null);
+
+  const handleDeletePending = (id: string) => {
+      setPendingRevokeId(id);
+  };
+
+  const confirmRevokePending = async () => {
+      if (!pendingRevokeId) return;
+      const id = pendingRevokeId;
+      setPendingRevokeId(null);
+      await deletePendingHandover(id);
+      setSuccessMsg("Sign link revoked.");
+      setTimeout(() => setSuccessMsg(''), 3000);
   };
 
   const handleReturnClick = () => {
@@ -959,6 +967,16 @@ const StaffView: React.FC = () => {
             </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={!!pendingRevokeId}
+        title="Revoke Signing Link"
+        tone="danger"
+        confirmLabel="Revoke Link"
+        message="Are you sure you want to revoke this pending digital handover signing link? The employee will no longer be able to sign using it."
+        onCancel={() => setPendingRevokeId(null)}
+        onConfirm={confirmRevokePending}
+      />
     </div>
   );
 };

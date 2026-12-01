@@ -3,9 +3,7 @@ import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { Asset, ASSET_STATUSES, AssetStatus } from '../types';
 import { Edit2, Trash2, Search, MapPin, Tag, User, Upload, AlertTriangle, Lock, Building2, Columns, Check, RefreshCw, ChevronLeft, ChevronRight, FileSpreadsheet, FileOutput, QrCode, X, CheckCircle2, Copy, ChevronsLeft, ChevronsRight, ShoppingCart, Loader2 } from 'lucide-react';
 import { importAssetsBulk, getAppConfig, saveAppConfig, getVenues, syncVenuesFromLocations, getEmployees, syncEmployeesFromAssets, getCurrentUserProfile, getSandboxStatus, markAssetVerified, unverifyAsset } from '../services/storageService';
-import ExcelJS from 'exceljs';
-import QRCode from 'react-qr-code';
-import ReactDOMServer from 'react-dom/server';
+import ConfirmModal from './ui/ConfirmModal';
 
 interface AssetListProps {
   assets: Asset[];
@@ -62,6 +60,9 @@ const AssetList: React.FC<AssetListProps> = ({ assets, onEdit, onDuplicate, onDe
 
   const [isImporting, setIsImporting] = useState(false);
   const [showImportSuccess, setShowImportSuccess] = useState<number | null>(null);
+  const [pendingDeleteAsset, setPendingDeleteAsset] = useState<Asset | null>(null);
+  const [isDeletingAsset, setIsDeletingAsset] = useState(false);
+  const [pendingImportFile, setPendingImportFile] = useState<File | null>(null);
   const [categories, setCategories] = useState<string[]>([]);
   const [locations, setLocations] = useState<string[]>([]);
   const [departments, setDepartments] = useState<string[]>([]);
@@ -150,6 +151,7 @@ const AssetList: React.FC<AssetListProps> = ({ assets, onEdit, onDuplicate, onDe
   };
 
   const handleDownloadTemplate = async () => {
+    const ExcelJS = (await import('exceljs')).default;
     const workbook = new ExcelJS.Workbook();
     const validatorSheet = workbook.addWorksheet('Validators');
     validatorSheet.state = 'hidden';
@@ -185,6 +187,7 @@ const AssetList: React.FC<AssetListProps> = ({ assets, onEdit, onDuplicate, onDe
   };
 
   const handleExportData = async () => {
+      const ExcelJS = (await import('exceljs')).default;
       const workbook = new ExcelJS.Workbook();
       const sheet = workbook.addWorksheet('Assets Backup');
       sheet.columns = [
@@ -209,19 +212,20 @@ const AssetList: React.FC<AssetListProps> = ({ assets, onEdit, onDuplicate, onDe
       window.URL.revokeObjectURL(url);
   };
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!canEdit) return;
     const file = e.target.files?.[0];
     if (!file) return;
+    setPendingImportFile(file);
+  };
 
-    const proceed = window.confirm(`Proceed importing "${file.name}"? Existing items with matching IDs will be updated, others will be created.`);
-    if (!proceed) {
-        if (fileInputRef.current) fileInputRef.current.value = '';
-        return;
-    }
-
+  const executeFileImport = async () => {
+    if (!canEdit || !pendingImportFile) return;
+    const file = pendingImportFile;
+    setPendingImportFile(null);
     setIsImporting(true);
     try {
+        const ExcelJS = (await import('exceljs')).default;
         const buffer = await file.arrayBuffer();
         const workbook = new ExcelJS.Workbook();
         await workbook.xlsx.load(buffer);
@@ -340,6 +344,7 @@ const AssetList: React.FC<AssetListProps> = ({ assets, onEdit, onDuplicate, onDe
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B778C]" size={16} />
             <input 
                 type="text" 
+                aria-label="Search assets"
                 placeholder="Search asset name, tag, description..." 
                 className="w-full pl-9 pr-4 py-2 bg-white dark:bg-[#161C26] border border-[#C1C7D0] dark:border-[#2E3A4D] rounded text-[13px] text-[#172B4D] dark:text-[#E6EDF5] focus:border-[#0052CC] outline-none transition-colors"
                 value={searchTerm} 
@@ -382,39 +387,39 @@ const AssetList: React.FC<AssetListProps> = ({ assets, onEdit, onDuplicate, onDe
 
       {/* Filter Row */}
       <div className="flex flex-wrap md:flex-nowrap items-center gap-3">
-          <input placeholder="Serial No." value={filterSerial} onChange={e => setFilterSerial(e.target.value)} className={`${inputClass} flex-1 min-w-[120px]`} />
-          <input placeholder="Employee" value={filterEmployee} onChange={e => setFilterEmployee(e.target.value)} className={`${inputClass} flex-1 min-w-[120px]`} />
-          <input placeholder="Supplier" value={filterSupplier} onChange={e => setFilterSupplier(e.target.value)} className={`${inputClass} flex-1 min-w-[120px]`} />
-          <select value={filterCategory} onChange={e => setFilterCategory(e.target.value)} className={`${inputClass} flex-1 min-w-[140px]`}>
+          <input aria-label="Filter by serial number" placeholder="Serial No." value={filterSerial} onChange={e => setFilterSerial(e.target.value)} className={`${inputClass} flex-1 min-w-[120px]`} />
+          <input aria-label="Filter by assigned employee" placeholder="Employee" value={filterEmployee} onChange={e => setFilterEmployee(e.target.value)} className={`${inputClass} flex-1 min-w-[120px]`} />
+          <input aria-label="Filter by supplier" placeholder="Supplier" value={filterSupplier} onChange={e => setFilterSupplier(e.target.value)} className={`${inputClass} flex-1 min-w-[120px]`} />
+          <select aria-label="Filter by category" value={filterCategory} onChange={e => setFilterCategory(e.target.value)} className={`${inputClass} flex-1 min-w-[140px]`}>
               <option value="All">All Categories</option>{categories.map(c => <option key={c} value={c}>{c}</option>)}
           </select>
-          <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className={`${inputClass} flex-1 min-w-[130px]`}>
+          <select aria-label="Filter by status" value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className={`${inputClass} flex-1 min-w-[130px]`}>
               <option value="All">All Statuses</option>{ASSET_STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
           </select>
-          <select value={filterLocation} onChange={e => setFilterLocation(e.target.value)} className={`${inputClass} flex-1 min-w-[140px]`}>
+          <select aria-label="Filter by location" value={filterLocation} onChange={e => setFilterLocation(e.target.value)} className={`${inputClass} flex-1 min-w-[140px]`}>
               <option value="All">All Locations</option>{locations.map(l => <option key={l} value={l}>{l}</option>)}
           </select>
-          <button onClick={() => { setSearchTerm(''); setFilterStatus('All'); setFilterCategory('All'); setFilterLocation('All'); setFilterSerial(''); setFilterEmployee(''); setFilterSupplier(''); }} className="flex items-center justify-center gap-2 text-[11px] font-black uppercase text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors px-2 whitespace-nowrap">
-              <RefreshCw size={14} /> Clear Filters
+          <button onClick={() => { setSearchTerm(''); setFilterStatus('All'); setFilterCategory('All'); setFilterLocation('All'); setFilterSerial(''); setFilterEmployee(''); setFilterSupplier(''); }} className="flex items-center justify-center gap-1.5 text-xs font-medium text-[#5E6C84] hover:text-[#172B4D] dark:text-[#94A3B8] dark:hover:text-white transition-colors px-2 whitespace-nowrap">
+              <RefreshCw size={13} /> Clear Filters
           </button>
       </div>
 
       {/* Table Container */}
-      <div className="bg-white dark:bg-[#020617] rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div className="bg-white dark:bg-[#161C26] rounded border border-[#DFE3E8] dark:border-[#242E40] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[1150px]">
             <thead>
-              <tr className="border-b border-slate-100 dark:border-slate-800">
-                <th className="p-4 pl-6 text-[11px] font-black uppercase tracking-widest text-slate-400 min-w-[180px]">Asset Name</th>
-                {visibleColumns.serialNumber && <th className="p-4 text-[11px] font-black uppercase tracking-widest text-slate-400">Serial No.</th>}
-                {visibleColumns.category && <th className="p-4 text-[11px] font-black uppercase tracking-widest text-slate-400">Category</th>}
-                {visibleColumns.status && <th className="p-4 text-[11px] font-black uppercase tracking-widest text-slate-400">Status</th>}
-                {visibleColumns.location && <th className="p-4 text-[11px] font-black uppercase tracking-widest text-slate-400">Location</th>}
-                {visibleColumns.department && <th className="p-4 text-[11px] font-black uppercase tracking-widest text-slate-400">Department</th>}
-                {visibleColumns.assignedEmployee && <th className="p-4 text-[11px] font-black uppercase tracking-widest text-slate-400">Assigned To</th>}
-                {visibleColumns.purchaseCost && <th className="p-4 text-[11px] font-black uppercase tracking-widest text-slate-400 whitespace-nowrap">Cost</th>}
-                <th className="p-4 text-[11px] font-black uppercase tracking-widest text-slate-400 whitespace-nowrap">Audit</th>
-                <th className="p-4 pr-6 text-[11px] font-black uppercase tracking-widest text-slate-400 text-right whitespace-nowrap">Actions</th>
+              <tr className="border-b border-[#EBECF0] dark:border-[#242E40] bg-[#F9FAFB] dark:bg-[#1B2230]">
+                <th className="p-3.5 pl-5 text-[11px] font-semibold uppercase tracking-wide text-[#6B778C] min-w-[180px]">Asset Name</th>
+                {visibleColumns.serialNumber && <th className="p-3.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B778C]">Serial No.</th>}
+                {visibleColumns.category && <th className="p-3.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B778C]">Category</th>}
+                {visibleColumns.status && <th className="p-3.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B778C]">Status</th>}
+                {visibleColumns.location && <th className="p-3.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B778C]">Location</th>}
+                {visibleColumns.department && <th className="p-3.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B778C]">Department</th>}
+                {visibleColumns.assignedEmployee && <th className="p-3.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B778C]">Assigned To</th>}
+                {visibleColumns.purchaseCost && <th className="p-3.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B778C] whitespace-nowrap">Cost</th>}
+                <th className="p-3.5 text-[11px] font-semibold uppercase tracking-wide text-[#6B778C] whitespace-nowrap">Audit</th>
+                <th className="p-3.5 pr-5 text-[11px] font-semibold uppercase tracking-wide text-[#6B778C] text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50 dark:divide-slate-800/50">
@@ -530,8 +535,9 @@ const AssetList: React.FC<AssetListProps> = ({ assets, onEdit, onDuplicate, onDe
                         </button>
                         <button
                           type="button"
-                          onClick={(e) => { e.stopPropagation(); onDelete(asset.id); }}
+                          onClick={(e) => { e.stopPropagation(); setPendingDeleteAsset(asset); }}
                           title="Delete Asset"
+                          aria-label={`Delete ${asset.name}`}
                           className="p-1.5 text-slate-400 hover:text-red-500 transition-colors"
                         >
                           <Trash2 size={14}/>
@@ -552,33 +558,85 @@ const AssetList: React.FC<AssetListProps> = ({ assets, onEdit, onDuplicate, onDe
       </div>
 
       {/* Pagination Footer */}
-      <div className="bg-white dark:bg-[#020617] rounded-xl border border-slate-200 dark:border-slate-800 p-4 flex items-center justify-between shadow-sm">
+      <div className="bg-white dark:bg-[#161C26] rounded border border-[#DFE3E8] dark:border-[#242E40] px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-6">
-              <div className="flex items-center gap-3">
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Rows:</span>
+              <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-[#5E6C84] dark:text-[#94A3B8]">Rows:</span>
                   <select 
+                    aria-label="Rows per page"
                     value={itemsPerPage} 
                     onChange={e => { setItemsPerPage(parseInt(e.target.value)); setCurrentPage(1); }}
-                    className="bg-transparent border-b border-slate-200 dark:border-slate-800 text-[10px] font-black text-slate-700 dark:text-slate-300 outline-none px-1 cursor-pointer"
+                    className="bg-white dark:bg-[#0F141C] border border-[#C1C7D0] dark:border-[#2E3A4D] rounded text-xs font-medium text-[#172B4D] dark:text-[#E6EDF5] px-1.5 py-0.5 cursor-pointer"
                   >
                       <option value={10}>10</option>
                       <option value={25}>25</option>
                       <option value={50}>50</option>
                   </select>
               </div>
-              <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
-                  {startIndex + 1}-{endIndex} / {filteredAssets.length}
+              <div className="text-xs font-mono tabular-nums text-[#5E6C84] dark:text-[#94A3B8]">
+                  {filteredAssets.length === 0 ? 0 : startIndex + 1}-{endIndex} of {filteredAssets.length}
               </div>
           </div>
 
           <div className="flex items-center gap-1">
-              <button onClick={() => setCurrentPage(1)} disabled={currentPage === 1} className="p-1.5 rounded hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-20 transition-all"><ChevronsLeft size={16}/></button>
-              <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-20 transition-all"><ChevronLeft size={16}/></button>
-              <div className="px-4 text-[10px] font-black text-slate-800 dark:text-slate-200 uppercase tracking-widest">Page {currentPage}</div>
-              <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || totalPages === 0} className="p-1.5 rounded hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-20 transition-all"><ChevronRight size={16}/></button>
-              <button onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0} className="p-1.5 rounded hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-20 transition-all"><ChevronsRight size={16}/></button>
+              <button type="button" aria-label="First page" onClick={() => setCurrentPage(1)} disabled={currentPage === 1} className="p-1.5 rounded hover:bg-[#F4F5F7] dark:hover:bg-[#1D2534] disabled:opacity-25 transition-colors"><ChevronsLeft size={16}/></button>
+              <button type="button" aria-label="Previous page" onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-1.5 rounded hover:bg-[#F4F5F7] dark:hover:bg-[#1D2534] disabled:opacity-25 transition-colors"><ChevronLeft size={16}/></button>
+              <div className="px-3 text-xs font-medium text-[#172B4D] dark:text-[#E6EDF5] tabular-nums">Page {currentPage} of {Math.max(1, totalPages)}</div>
+              <button type="button" aria-label="Next page" onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages || totalPages === 0} className="p-1.5 rounded hover:bg-[#F4F5F7] dark:hover:bg-[#1D2534] disabled:opacity-25 transition-colors"><ChevronRight size={16}/></button>
+              <button type="button" aria-label="Last page" onClick={() => setCurrentPage(totalPages)} disabled={currentPage === totalPages || totalPages === 0} className="p-1.5 rounded hover:bg-[#F4F5F7] dark:hover:bg-[#1D2534] disabled:opacity-25 transition-colors"><ChevronsRight size={16}/></button>
           </div>
       </div>
+
+      {/* Delete Asset Confirmation Modal */}
+      <ConfirmModal
+        isOpen={!!pendingDeleteAsset}
+        title="Delete Asset"
+        tone="danger"
+        confirmLabel="Delete Asset"
+        isBusy={isDeletingAsset}
+        message={
+          pendingDeleteAsset ? (
+            <>
+              Are you sure you want to permanently delete{" "}
+              <strong className="text-[#172B4D] dark:text-white">{pendingDeleteAsset.name}</strong>
+              {pendingDeleteAsset.serialNumber ? ` (SN: ${pendingDeleteAsset.serialNumber})` : ""}
+              ? This action cannot be undone.
+            </>
+          ) : null
+        }
+        onCancel={() => !isDeletingAsset && setPendingDeleteAsset(null)}
+        onConfirm={async () => {
+          if (!pendingDeleteAsset) return;
+          setIsDeletingAsset(true);
+          try {
+            await onDelete(pendingDeleteAsset.id);
+            setPendingDeleteAsset(null);
+          } finally {
+            setIsDeletingAsset(false);
+          }
+        }}
+      />
+
+      {/* Bulk Excel Import Confirmation Modal */}
+      <ConfirmModal
+        isOpen={!!pendingImportFile}
+        title="Confirm Bulk Excel Import"
+        tone="warning"
+        confirmLabel="Import Spreadsheet"
+        message={
+          pendingImportFile ? (
+            <>
+              Proceed importing <strong className="text-[#172B4D] dark:text-white">{pendingImportFile.name}</strong>?
+              Existing assets with matching System IDs will be updated, and new rows will be created.
+            </>
+          ) : null
+        }
+        onCancel={() => {
+          setPendingImportFile(null);
+          if (fileInputRef.current) fileInputRef.current.value = '';
+        }}
+        onConfirm={executeFileImport}
+      />
 
       {/* Success Modal */}
       {showImportSuccess !== null && (
